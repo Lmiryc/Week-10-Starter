@@ -1,5 +1,4 @@
-import { CATEGORIES } from '@/data/mockListings';
-import { AccountType, CategoryFilter, FoodCategory, FoodListing } from '@/types/food';
+import { AccountType, CategoryFilter, FoodListing } from '@/types/food';
 
 export interface DiscoverFilters {
   category: CategoryFilter;
@@ -49,21 +48,4 @@ export function applyFilters(
   return result.sort((a, b) =>
     f.sort === 'nearest' ? a.distanceMiles - b.distanceMiles : a.expiresInHours - b.expiresInHours,
   );
-}
-
-export interface GridSection {
-  key: FoodCategory;
-  title: FoodCategory;
-  count: number;
-  /** Rows of up to 2 listings — lets SectionList render a 2-column grid with sticky headers. */
-  data: FoodListing[][];
-}
-
-export function toGridSections(listings: FoodListing[]): GridSection[] {
-  return CATEGORIES.map((cat) => {
-    const items = listings.filter((l) => l.category === cat);
-    const rows: FoodListing[][] = [];
-    for (let i = 0; i < items.length; i += 2) rows.push(items.slice(i, i + 2));
-    return { key: cat, title: cat, count: items.length, data: rows };
-  }).filter((s) => s.count > 0);
 }

@@ -30,7 +30,6 @@ const ICONS = {
   calendar: { ios: 'calendar.badge.checkmark', android: 'event_available', web: 'event_available' },
   nearMe: { ios: 'location.fill', android: 'near_me', web: 'near_me' },
   box: { ios: 'shippingbox.fill', android: 'inventory_2', web: 'inventory_2' },
-  lab: { ios: 'flask.fill', android: 'science', web: 'science' },
   all: { ios: 'square.grid.2x2.fill', android: 'grid_view', web: 'grid_view' },
   thermometer: { ios: 'thermometer.medium', android: 'thermostat', web: 'thermostat' },
   warning: { ios: 'exclamationmark.triangle.fill', android: 'warning', web: 'warning' },

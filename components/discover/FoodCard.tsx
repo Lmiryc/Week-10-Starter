@@ -1,10 +1,12 @@
-import { memo } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { memo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, radius, shadow, spacing } from '@/constants/theme';
 import { FoodListing } from '@/types/food';
 
 import { AvailabilityMeter } from '../skia/AvailabilityMeter';
+import { CardGlow } from '../skia/CardGlow';
+import { FoodPhoto } from '../skia/FoodPhoto';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { DonorAvatar, DonorTypePill } from './DonorBadge';
@@ -15,6 +17,8 @@ interface FoodCardProps {
   isFavorite: boolean;
   isReserved: boolean;
   canReserve: boolean;
+  /** The card the user last opened — keeps its glow when they come back. */
+  isSelected?: boolean;
   onPress: (listing: FoodListing) => void;
   onToggleFavorite: (id: string) => void;
   onReserve: (listing: FoodListing) => void;
@@ -26,10 +30,12 @@ function FoodCardBase({
   isFavorite,
   isReserved,
   canReserve,
+  isSelected = false,
   onPress,
   onToggleFavorite,
   onReserve,
 }: FoodCardProps) {
+  const [touching, setTouching] = useState(false);
   const isBiz = listing.donor.type === 'business';
   const soldOut = listing.portionsLeft <= 0;
 
@@ -42,7 +48,10 @@ function FoodCardBase({
   return (
     <Pressable
       onPress={() => onPress(listing)}
+      onPressIn={() => setTouching(true)}
+      onPressOut={() => setTouching(false)}
       accessibilityRole="button"
+      accessibilityState={{ selected: isSelected }}
       accessibilityLabel={`${listing.title} from ${listing.donor.name}, ${listing.distanceMiles} miles away`}
       style={({ pressed }) => [
         styles.card,
@@ -51,7 +60,13 @@ function FoodCardBase({
         pressed && { transform: [{ scale: 0.98 }] },
       ]}>
       <View>
-        <Image source={{ uri: listing.image }} style={[styles.image, { height: width * 0.82 }]} />
+        <FoodPhoto
+          uri={listing.image}
+          width={width}
+          height={width * 0.82}
+          soldOut={soldOut}
+          expiresInHours={listing.expiresInHours}
+        />
         <View style={styles.imageTopRow}>
           <DonorTypePill donor={listing.donor} small />
           <Pressable
@@ -110,6 +125,9 @@ function FoodCardBase({
           style={{ marginTop: 2 }}
         />
       </View>
+
+      {/* Whole-card highlight while touched, and on the card you last opened */}
+      <CardGlow active={touching || isSelected} radius={radius.lg} />
     </Pressable>
   );
 }
@@ -128,7 +146,6 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.businessSoft,
   },
-  image: { width: '100%', backgroundColor: colors.creamDeep },
   imageTopRow: {
     position: 'absolute',
     top: spacing.sm,

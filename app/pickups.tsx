@@ -1,43 +1,82 @@
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ComingSoon } from '@/components/ui/ComingSoon';
-import { colors, radius, spacing, type } from '@/constants/theme';
+import { EmptyState } from '@/components/discover/EmptyState';
+import { PickupCountdown } from '@/components/skia/PickupCountdown';
+import { Icon } from '@/components/ui/Icon';
+import { colors, radius, shadow, spacing, type } from '@/constants/theme';
 import { usePantry } from '@/context/PantryContext';
 
+/** Minutes from `now` until a slot like "5:30 PM" today (0 if it has passed). */
+function minutesUntil(slot: string, now: Date) {
+  const m = slot.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!m) return 0;
+  let hours = Number(m[1]) % 12;
+  if (m[3].toUpperCase() === 'PM') hours += 12;
+  const target = new Date(now);
+  target.setHours(hours, Number(m[2]), 0, 0);
+  return Math.max(0, Math.round((target.getTime() - now.getTime()) / 60000));
+}
+
 export default function PickupsScreen() {
+  const insets = useSafeAreaInsets();
   const { reservations, getListing } = usePantry();
+  const [now, setNow] = useState(() => new Date());
+
+  // Tick every 30 s so the countdown dials stay current.
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(t);
+  }, []);
 
   return (
-    <ComingSoon
-      hasHeader
-      icon="calendar"
-      title="My Pickups"
-      subtitle="Track reservations from request to pickup."
-      features={['Pending, confirmed, completed & canceled', 'QR-code verification', 'Countdown + scheduling', 'Cancellation & waitlist']}>
-      <Text style={[type.heading, { marginTop: spacing.xxl, marginBottom: spacing.md }]}>
-        Your reservations ({reservations.length})
-      </Text>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.cream }}
+      contentContainerStyle={{ padding: spacing.lg, paddingBottom: insets.bottom + spacing.xxxl, gap: spacing.sm }}>
       {reservations.length === 0 ? (
-        <Text style={[type.body, { color: colors.inkSoft }]}>Reserve something on Discover and it shows up here.</Text>
+        <EmptyState
+          icon="calendar"
+          title="No pickups yet"
+          message="Reserve food on Discover and your pickups — with a live countdown — show up here."
+          actionLabel="Browse food"
+          onAction={() => router.back()}
+        />
       ) : (
-        reservations.map((r) => {
-          const l = getListing(r.listingId);
-          if (!l) return null;
-          return (
-            <View key={r.id} style={styles.row}>
-              <Image source={{ uri: l.image }} style={styles.thumb} />
-              <View style={{ flex: 1 }}>
-                <Text style={type.bodyStrong}>{l.title}</Text>
-                <Text style={type.caption}>
-                  {r.pickupSlot} · {l.pickupArea}
-                </Text>
-              </View>
-              <Text style={styles.status}>{r.status}</Text>
-            </View>
-          );
-        })
+        <>
+          <Text style={[type.label, { marginBottom: spacing.xs }]}>
+            {reservations.length} reservation{reservations.length === 1 ? '' : 's'}
+          </Text>
+          {reservations.map((r) => {
+            const l = getListing(r.listingId);
+            if (!l) return null;
+            return (
+              <Pressable
+                key={r.id}
+                onPress={() => router.push({ pathname: '/listing/[id]', params: { id: l.id } })}
+                style={({ pressed }) => [styles.row, pressed && { opacity: 0.85 }]}>
+                <Image source={{ uri: l.image }} style={styles.thumb} />
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Text style={type.bodyStrong} numberOfLines={1}>
+                    {l.title}
+                  </Text>
+                  <Text style={type.caption}>
+                    {r.pickupSlot} · {l.pickupArea}
+                  </Text>
+                  <Text style={styles.status}>{r.status}</Text>
+                </View>
+                <PickupCountdown minutesLeft={minutesUntil(r.pickupSlot, now)} windowMinutes={180} size={60} />
+              </Pressable>
+            );
+          })}
+          <View style={styles.privacy}>
+            <Icon name="shield" size={14} color={colors.sage600} />
+            <Text style={styles.privacyText}>The exact address appears here once the donor confirms.</Text>
+          </View>
+        </>
       )}
-    </ComingSoon>
+    </ScrollView>
   );
 }
 
@@ -49,10 +88,20 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     padding: spacing.md,
     borderRadius: radius.lg,
-    marginBottom: spacing.sm,
+    ...shadow.card,
   },
-  thumb: { width: 52, height: 52, borderRadius: radius.sm },
+  thumb: { width: 60, height: 60, borderRadius: radius.md, backgroundColor: colors.creamDeep },
+  privacy: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.sage50,
+  },
+  privacyText: { flex: 1, fontSize: 13, lineHeight: 18, color: colors.sage700 },
   status: {
+    alignSelf: 'flex-start',
     fontSize: 12,
     fontWeight: '800',
     color: '#8A5A12',

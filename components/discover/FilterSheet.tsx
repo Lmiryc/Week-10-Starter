@@ -9,6 +9,9 @@ import { BottomSheet } from '../ui/BottomSheet';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { DEFAULT_FILTERS, DiscoverFilters } from './filters';
+import { listStats } from './listStats';
+
+export type ListEngine = 'flash' | 'flat';
 
 interface FilterSheetProps {
   visible: boolean;
@@ -17,9 +20,20 @@ interface FilterSheetProps {
   onClose: () => void;
   /** Live preview of how many results the draft filters would show. */
   previewCount: (f: DiscoverFilters) => number;
+  /** Which list component renders Discover — switches immediately. */
+  engine: ListEngine;
+  onEngineChange: (e: ListEngine) => void;
 }
 
-export function FilterSheet({ visible, value, onApply, onClose, previewCount }: FilterSheetProps) {
+export function FilterSheet({
+  visible,
+  value,
+  onApply,
+  onClose,
+  previewCount,
+  engine,
+  onEngineChange,
+}: FilterSheetProps) {
   const [draft, setDraft] = useState(value);
   useEffect(() => {
     if (visible) setDraft(value);
@@ -93,6 +107,32 @@ export function FilterSheet({ visible, value, onApply, onClose, previewCount }: 
           trackColor={{ true: colors.sage500, false: colors.border }}
         />
       </View>
+
+      <Section title="List performance">
+        <View style={styles.segment}>
+          {(
+            [
+              ['flash', 'FlashList'],
+              ['flat', 'FlatList'],
+            ] as const
+          ).map(([k, label]) => (
+            <Pressable
+              key={k}
+              onPress={() => onEngineChange(k)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: engine === k }}
+              style={[styles.segmentItem, engine === k && styles.segmentActive]}>
+              <Text style={[styles.segmentText, engine === k && styles.segmentTextActive]}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Text style={[type.caption, { marginTop: spacing.sm }]}>
+          {listStats.created} rows built · {listStats.recycled} reused while scrolling.{' '}
+          {engine === 'flash'
+            ? 'FlashList recycles a small pool of rows.'
+            : 'FlatList builds new rows as you scroll.'}
+        </Text>
+      </Section>
 
       <View style={styles.footer}>
         <Button

@@ -1,39 +1,26 @@
-import { router } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  SectionList,
-  StyleSheet,
-  Text,
-  TextInput,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { FlashList } from '@shopify/flash-list';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CellContext, DiscoverCell, GAP, GUTTER } from '@/components/discover/DiscoverCells';
+import { buildDiscoverRows, DiscoverRow, stickyHeaderIndices } from '@/components/discover/discoverRows';
 import { EmptyState } from '@/components/discover/EmptyState';
-import { FilterSheet } from '@/components/discover/FilterSheet';
-import {
-  activeFilterCount,
-  applyFilters,
-  DEFAULT_FILTERS,
-  DiscoverFilters,
-  GridSection,
-  toGridSections,
-} from '@/components/discover/filters';
-import { FoodCard } from '@/components/discover/FoodCard';
+import { FilterSheet, ListEngine } from '@/components/discover/FilterSheet';
+import { activeFilterCount, applyFilters, DEFAULT_FILTERS, DiscoverFilters } from '@/components/discover/filters';
+import { resetListStats } from '@/components/discover/listStats';
 import { ReserveSheet } from '@/components/discover/ReserveSheet';
-import { DecorativeBackdrop } from '@/components/skia/DecorativeBackdrop';
+import { AuroraBackdrop } from '@/components/skia/AuroraBackdrop';
+import { RescueJar } from '@/components/skia/RescueJar';
 import { Chip } from '@/components/ui/Chip';
 import { Icon, IconName } from '@/components/ui/Icon';
 import { colors, radius, shadow, spacing, type } from '@/constants/theme';
 import { usePantry } from '@/context/PantryContext';
 import { CATEGORIES } from '@/data/mockListings';
-import { CategoryFilter, FoodCategory, FoodListing } from '@/types/food';
+import { CategoryFilter, Donor, FoodListing } from '@/types/food';
 
-const GUTTER = spacing.lg;
-const GAP = spacing.md;
+const WEEKLY_GOAL_LB = 60;
 
 const CATEGORY_ICONS: Record<CategoryFilter, IconName> = {
   All: 'all',
@@ -42,11 +29,8 @@ const CATEGORY_ICONS: Record<CategoryFilter, IconName> = {
   Meals: 'meals',
 };
 
-const CATEGORY_BLURBS: Record<FoodCategory, string> = {
-  Groceries: 'Produce, dairy & pantry staples',
-  Baking: 'Fresh bread, sweets & ingredients',
-  Meals: 'Home-cooked & restaurant dishes',
-};
+const keyExtractor = (row: DiscoverRow) => row.key;
+const getItemType = (row: DiscoverRow) => row.type;
 
 function greeting() {
   const h = new Date().getHours();
@@ -58,27 +42,30 @@ function greeting() {
 export default function DiscoverScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const cardWidth = (width - GUTTER * 2 - GAP) / 2;
 
-  const {
-    listings,
-    favorites,
-    reservations,
-    accountType,
-    toggleFavorite,
-    getReservationFor,
-  } = usePantry();
+  const { listings, favorites, reservations, accountType, toggleFavorite } = usePantry();
 
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<DiscoverFilters>(DEFAULT_FILTERS);
   const [filterOpen, setFilterOpen] = useState(false);
   const [reserveTarget, setReserveTarget] = useState<FoodListing | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [engine, setEngine] = useState<ListEngine>('flash');
+
+  // Other screens (e.g. AI Recipes → "find nearby") can open Discover with a search.
+  const { q } = useLocalSearchParams<{ q?: string }>();
+  useEffect(() => {
+    if (q) setQuery(q);
+  }, [q]);
 
   const filtered = useMemo(
     () => applyFilters(listings, filters, query, favorites),
     [listings, filters, query, favorites],
   );
-  const sections = useMemo(() => toGridSections(filtered), [filtered]);
+  // Spotlight banners only when browsing broadly — not when narrowing to one donor type.
+  const showPromos = filters.donorType === 'all' && !filters.favoritesOnly;
+  const rows = useMemo(() => buildDiscoverRows(filtered, showPromos), [filtered, showPromos]);
+  const sticky = useMemo(() => stickyHeaderIndices(rows), [rows]);
 
   // Category counts respect every filter except category itself.
   const categoryCounts = useMemo(() => {
@@ -90,52 +77,57 @@ export default function DiscoverScreen() {
 
   const filterCount = activeFilterCount(filters);
   const upcomingCount = reservations.filter((r) => r.status === 'pending' || r.status === 'confirmed').length;
+  // Mock community total; each active reservation counts as ~3 lb rescued.
+  const savedLb = Math.min(WEEKLY_GOAL_LB, 42 + upcomingCount * 3);
 
-  const openDetail = useCallback(
-    (l: FoodListing) => router.push({ pathname: '/listing/[id]', params: { id: l.id } }),
-    [],
+  const reservedIds = useMemo(
+    () => new Set(reservations.filter((r) => r.status !== 'canceled').map((r) => r.listingId)),
+    [reservations],
   );
-  const openReserve = useCallback((l: FoodListing) => setReserveTarget(l), []);
+
+  const openDetail = useCallback((l: FoodListing) => {
+    setSelectedId(l.id);
+    router.push({ pathname: '/listing/[id]', params: { id: l.id } });
+  }, []);
+  const openReserve = useCallback((l: FoodListing) => {
+    setSelectedId(l.id);
+    setReserveTarget(l);
+  }, []);
+  const isReserved = useCallback((id: string) => reservedIds.has(id), [reservedIds]);
+  const onSpotlight = useCallback((donor: Donor) => setQuery(donor.name), []);
+
+  const ctx = useMemo<CellContext>(
+    () => ({
+      cardWidth: (width - GUTTER * 2 - GAP) / 2,
+      rowWidth: width - GUTTER * 2,
+      favorites,
+      canReserve: accountType === 'personal',
+      selectedId,
+      isReserved,
+      onOpen: openDetail,
+      onToggleFavorite: toggleFavorite,
+      onReserve: openReserve,
+      onSpotlight,
+    }),
+    [width, favorites, accountType, selectedId, isReserved, openDetail, toggleFavorite, openReserve, onSpotlight],
+  );
+
+  const renderItem = useCallback(({ item }: { item: DiscoverRow }) => <DiscoverCell row={item} ctx={ctx} />, [ctx]);
+
+  const switchEngine = (e: ListEngine) => {
+    if (e === engine) return;
+    resetListStats(); // count only the new list's rows
+    setEngine(e);
+  };
 
   const resetAll = () => {
     setQuery('');
     setFilters(DEFAULT_FILTERS);
   };
 
-  const renderRow = ({ item: row }: { item: FoodListing[] }) => (
-    <View style={styles.row}>
-      {row.map((l) => (
-        <FoodCard
-          key={l.id}
-          listing={l}
-          width={cardWidth}
-          isFavorite={favorites.has(l.id)}
-          isReserved={!!getReservationFor(l.id)}
-          canReserve={accountType === 'personal'}
-          onPress={openDetail}
-          onToggleFavorite={toggleFavorite}
-          onReserve={openReserve}
-        />
-      ))}
-    </View>
-  );
-
-  const renderSectionHeader = ({ section }: { section: GridSection }) => (
-    <View style={styles.sectionHeader}>
-      <View style={styles.sectionIcon}>
-        <Icon name={CATEGORY_ICONS[section.title]} size={18} color={colors.sage700} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={type.heading}>{section.title}</Text>
-        <Text style={type.caption}>{CATEGORY_BLURBS[section.title]}</Text>
-      </View>
-      <Text style={styles.sectionCount}>{section.count}</Text>
-    </View>
-  );
-
   const header = (
     <View style={{ paddingTop: insets.top + spacing.sm }}>
-      <DecorativeBackdrop height={insets.top + 250} />
+      <AuroraBackdrop height={insets.top + 330} />
 
       {/* Brand bar */}
       <View style={styles.brandRow}>
@@ -149,7 +141,6 @@ export default function DiscoverScreen() {
             <Text style={styles.location}>Ann Arbor · Kerrytown</Text>
           </View>
         </View>
-        <HeaderIconButton icon="lab" label="Developer Lab" onPress={() => router.push('/dev-lab')} />
         <HeaderIconButton
           icon="calendar"
           label="My Pickups"
@@ -164,13 +155,20 @@ export default function DiscoverScreen() {
         <Text style={type.display}>Rescue something{'\n'}delicious nearby.</Text>
       </View>
 
-      {/* Impact strip */}
+      {/* Impact: liquid jar fills toward the weekly goal; each pickup you reserve adds to it */}
       <View style={styles.impact}>
-        <ImpactStat value={`${listings.length}`} label="shared nearby" />
-        <View style={styles.impactDivider} />
-        <ImpactStat value="42 lb" label="saved this week" />
-        <View style={styles.impactDivider} />
-        <ImpactStat value="126" label="neighbors" />
+        <RescueJar level={savedLb / WEEKLY_GOAL_LB} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={styles.jarValue}>{savedLb} lb saved</Text>
+          <Text style={styles.impactLabel}>
+            {Math.round((savedLb / WEEKLY_GOAL_LB) * 100)}% of this week’s {WEEKLY_GOAL_LB} lb goal
+          </Text>
+          <View style={styles.jarStats}>
+            <ImpactStat value={`${listings.length}`} label="shared nearby" />
+            <View style={styles.impactDivider} />
+            <ImpactStat value="126" label="neighbors" />
+          </View>
+        </View>
       </View>
 
       {/* Search + filter */}
@@ -207,10 +205,7 @@ export default function DiscoverScreen() {
       </View>
 
       {/* Categories */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chips}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         {(['All', ...CATEGORIES] as CategoryFilter[]).map((c) => (
           <Chip
             key={c}
@@ -241,33 +236,42 @@ export default function DiscoverScreen() {
     </View>
   );
 
+  const empty = (
+    <EmptyState
+      icon={filters.favoritesOnly ? 'heart' : 'search'}
+      title={filters.favoritesOnly ? 'No favorites match' : 'Nothing nearby… yet'}
+      message={
+        query
+          ? `We couldn’t find “${query}” with these filters. Try widening your distance or clearing filters.`
+          : 'Try a wider distance or a different category — new food is shared every hour.'
+      }
+      actionLabel="Reset filters"
+      onAction={resetAll}
+    />
+  );
+
+  const listProps = {
+    data: rows,
+    renderItem,
+    keyExtractor,
+    stickyHeaderIndices: sticky,
+    extraData: ctx,
+    ListHeaderComponent: header,
+    ListEmptyComponent: empty,
+    contentContainerStyle: { paddingBottom: spacing.xxxl },
+    keyboardShouldPersistTaps: 'handled' as const,
+    keyboardDismissMode: 'on-drag' as const,
+    showsVerticalScrollIndicator: false,
+  };
+
   return (
     <View style={styles.screen}>
-      <SectionList
-        sections={sections}
-        keyExtractor={(row) => row.map((l) => l.id).join('-')}
-        renderItem={renderRow}
-        renderSectionHeader={renderSectionHeader}
-        stickySectionHeadersEnabled
-        ListHeaderComponent={header}
-        ListEmptyComponent={
-          <EmptyState
-            icon={filters.favoritesOnly ? 'heart' : 'search'}
-            title={filters.favoritesOnly ? 'No favorites match' : 'Nothing nearby… yet'}
-            message={
-              query
-                ? `We couldn’t find “${query}” with these filters. Try widening your distance or clearing filters.`
-                : 'Try a wider distance or a different category — new food is shared every hour.'
-            }
-            actionLabel="Reset filters"
-            onAction={resetAll}
-          />
-        }
-        contentContainerStyle={{ paddingBottom: spacing.xxxl }}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        showsVerticalScrollIndicator={false}
-      />
+      {engine === 'flash' ? (
+        // getItemType gives headers, card rows, and banners their own recycling pools.
+        <FlashList key="flash" {...listProps} getItemType={getItemType} />
+      ) : (
+        <FlatList key="flat" {...listProps} />
+      )}
 
       <FilterSheet
         visible={filterOpen}
@@ -278,6 +282,8 @@ export default function DiscoverScreen() {
           setFilterOpen(false);
         }}
         previewCount={(f) => applyFilters(listings, f, query, favorites).length}
+        engine={engine}
+        onEngineChange={switchEngine}
       />
 
       <ReserveSheet listing={reserveTarget} onClose={() => setReserveTarget(null)} />
@@ -372,13 +378,17 @@ const styles = StyleSheet.create({
   impact: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.lg,
     marginHorizontal: GUTTER,
     marginTop: spacing.lg,
-    paddingVertical: spacing.md,
-    backgroundColor: colors.white,
+    padding: spacing.md,
+    paddingLeft: spacing.lg,
+    backgroundColor: 'rgba(255,255,255,0.88)',
     borderRadius: radius.lg,
     ...shadow.card,
   },
+  jarValue: { fontSize: 22, fontWeight: '800', color: colors.sage700, letterSpacing: -0.3 },
+  jarStats: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.sm },
   impactValue: { fontSize: 18, fontWeight: '800', color: colors.sage700 },
   impactLabel: { fontSize: 12, fontWeight: '500', color: colors.inkMuted, marginTop: 2 },
   impactDivider: { width: 1, height: 28, backgroundColor: colors.border },
@@ -440,38 +450,4 @@ const styles = StyleSheet.create({
   },
   activeText: { flex: 1, fontSize: 14, fontWeight: '600', color: colors.inkSoft },
   clear: { fontSize: 14, fontWeight: '700', color: colors.terracotta },
-
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: GUTTER,
-    paddingVertical: spacing.md,
-    backgroundColor: colors.cream,
-  },
-  sectionIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: colors.sage100,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sectionCount: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: colors.sage700,
-    backgroundColor: colors.sage100,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-    overflow: 'hidden',
-  },
-
-  row: {
-    flexDirection: 'row',
-    gap: GAP,
-    paddingHorizontal: GUTTER,
-    marginBottom: GAP,
-  },
 });

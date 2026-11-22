@@ -7,6 +7,7 @@ import { usePantry } from '@/context/PantryContext';
 import { PICKUP_SLOTS } from '@/data/mockListings';
 import { FoodListing, Reservation } from '@/types/food';
 
+import { ConfettiBurst } from '../skia/ConfettiBurst';
 import { BottomSheet } from '../ui/BottomSheet';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
@@ -41,6 +42,7 @@ export function ReserveSheet({ listing, onClose }: ReserveSheetProps) {
     <BottomSheet visible={!!listing} onClose={onClose} title={confirmed ? undefined : 'Reserve pickup'}>
       {confirmed ? (
         <View style={styles.success}>
+          <ConfettiBurst trigger={confirmed.createdAt} originY={0.12} />
           <View style={styles.successIcon}>
             <Icon name="check" size={44} color={colors.sage600} />
           </View>

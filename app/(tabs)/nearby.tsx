@@ -1,18 +1,174 @@
-import { ComingSoon } from '@/components/ui/ComingSoon';
+import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { DonorAvatar } from '@/components/discover/DonorBadge';
+import { CATEGORY_COLORS } from '@/components/discover/occupancy';
+import { NearbyMap } from '@/components/skia/NearbyMap';
+import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
+import { Icon } from '@/components/ui/Icon';
+import { colors, radius, shadow, spacing, type } from '@/constants/theme';
+import { usePantry } from '@/context/PantryContext';
+import { CATEGORIES, DISTANCE_OPTIONS } from '@/data/mockListings';
 
 export default function NearbyScreen() {
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const { listings } = usePantry();
+
+  const [radiusMi, setRadiusMi] = useState<number>(3);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const inRange = useMemo(
+    () => listings.filter((l) => l.distanceMiles <= radiusMi).sort((a, b) => a.distanceMiles - b.distanceMiles),
+    [listings, radiusMi],
+  );
+  const selected = listings.find((l) => l.id === selectedId) ?? null;
+
+  const mapW = width - spacing.lg * 2;
+  const mapH = Math.min(380, mapW * 1.05);
+
   return (
-    <ComingSoon
-      icon="map"
-      title="PantryNear"
-      subtitle="See food pickups and backup grocery stores around you."
-      features={[
-        'Neighborhood map with pickup markers',
-        '1, 3, 5 & 10 mile radius options',
-        'Listing preview cards',
-        'Nearby grocery stores for backup ingredients',
-        'Approximate pickup areas to protect privacy',
-      ]}
-    />
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={{ paddingTop: insets.top + spacing.md, paddingBottom: spacing.xxxl }}
+      showsVerticalScrollIndicator={false}>
+      <View style={styles.pad}>
+        <Text style={type.display}>Nearby</Text>
+        <Text style={[type.body, { color: colors.inkSoft, marginTop: 4 }]}>
+          {inRange.length} pickup{inRange.length === 1 ? '' : 's'} within {radiusMi} mi
+        </Text>
+      </View>
+
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        {DISTANCE_OPTIONS.map((d) => (
+          <Chip key={d} label={`${d} mi`} icon="nearMe" selected={radiusMi === d} onPress={() => setRadiusMi(d)} />
+        ))}
+      </ScrollView>
+
+      <View style={[styles.pad, styles.mapCard]}>
+        <NearbyMap
+          listings={listings}
+          radiusMiles={radiusMi}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          width={mapW}
+          height={mapH}
+        />
+        <View style={styles.legend}>
+          {CATEGORIES.map((c) => (
+            <View key={c} style={styles.legendItem}>
+              <View style={[styles.dot, { backgroundColor: CATEGORY_COLORS[c] }]} />
+              <Text style={type.caption}>{c}</Text>
+            </View>
+          ))}
+          <View style={styles.legendItem}>
+            <View style={[styles.dot, { borderRadius: 3, backgroundColor: colors.inkMuted }]} />
+            <Text style={type.caption}>Business</Text>
+          </View>
+        </View>
+        <View style={styles.privacy}>
+          <Icon name="shield" size={14} color={colors.sage600} />
+          <Text style={styles.privacyText}>Blurred areas are approximate. Exact addresses are shared after a donor confirms.</Text>
+        </View>
+      </View>
+
+      {/* Selected pickup preview */}
+      {selected ? (
+        <View style={[styles.pad, { marginTop: spacing.lg }]}>
+          <View style={styles.preview}>
+            <Image source={{ uri: selected.image }} style={styles.previewImg} />
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text style={type.heading} numberOfLines={1}>
+                {selected.title}
+              </Text>
+              <View style={styles.inline}>
+                <DonorAvatar donor={selected.donor} size={18} />
+                <Text style={type.caption} numberOfLines={1}>
+                  {selected.donor.name}
+                </Text>
+              </View>
+              <Text style={[type.caption, { color: colors.sage700 }]}>
+                ≈ {selected.distanceMiles} mi · {selected.pickupArea}
+              </Text>
+            </View>
+            <Pressable onPress={() => setSelectedId(null)} hitSlop={10} accessibilityLabel="Close preview">
+              <Icon name="close" size={14} color={colors.inkMuted} />
+            </Pressable>
+          </View>
+          <Button
+            label="View details"
+            icon="chevronRight"
+            style={{ marginTop: spacing.sm }}
+            onPress={() => router.push({ pathname: '/listing/[id]', params: { id: selected.id } })}
+          />
+        </View>
+      ) : (
+        <Text style={[type.caption, styles.hint]}>Tap a marker on the map to preview it.</Text>
+      )}
+
+      {/* In-range list */}
+      <View style={[styles.pad, { marginTop: spacing.xl, gap: spacing.sm }]}>
+        <Text style={type.heading}>In range</Text>
+        {inRange.length === 0 ? (
+          <Text style={[type.body, { color: colors.inkSoft }]}>Nothing this close. Try a bigger radius.</Text>
+        ) : (
+          inRange.map((l) => (
+            <Pressable
+              key={l.id}
+              onPress={() => setSelectedId(l.id)}
+              style={[styles.row, l.id === selectedId && { borderColor: colors.sage600 }]}>
+              <View style={[styles.dot, { backgroundColor: CATEGORY_COLORS[l.category] }]} />
+              <Text style={[type.bodyStrong, { flex: 1 }]} numberOfLines={1}>
+                {l.title}
+              </Text>
+              <Text style={type.caption}>{l.distanceMiles} mi</Text>
+            </Pressable>
+          ))
+        )}
+      </View>
+    </ScrollView>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.cream },
+  pad: { paddingHorizontal: spacing.lg },
+  chips: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.lg },
+  mapCard: { gap: spacing.sm },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginTop: spacing.xs },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  privacy: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.sage50,
+  },
+  privacyText: { flex: 1, fontSize: 13, lineHeight: 18, color: colors.sage700 },
+  hint: { textAlign: 'center', marginTop: spacing.lg },
+  preview: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    backgroundColor: colors.white,
+    borderRadius: radius.lg,
+    ...shadow.card,
+  },
+  previewImg: { width: 64, height: 64, borderRadius: radius.md, backgroundColor: colors.creamDeep },
+  inline: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    backgroundColor: colors.white,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+  },
+});

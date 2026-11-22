@@ -40,9 +40,7 @@ export default function RootLayout() {
           }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="listing/[id]" options={{ headerShown: false }} />
-          <Stack.Screen name="pickups" options={{ title: 'My Pickups' }} />
-          <Stack.Screen name="dev-lab" options={{ title: 'Developer Lab' }} />
-        </Stack>
+          <Stack.Screen name="pickups" options={{ title: 'My Pickups' }} />        </Stack>
       </ThemeProvider>
     </PantryProvider>
   );

@@ -1,21 +1,25 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DonorAvatar, DonorTypePill } from '@/components/discover/DonorBadge';
 import { EmptyState } from '@/components/discover/EmptyState';
 import { ReserveSheet } from '@/components/discover/ReserveSheet';
 import { AvailabilityMeter, availabilityTone } from '@/components/skia/AvailabilityMeter';
+import { FoodPhoto } from '@/components/skia/FoodPhoto';
 import { ProgressRing } from '@/components/skia/ProgressRing';
 import { Button } from '@/components/ui/Button';
 import { Icon, IconName } from '@/components/ui/Icon';
 import { colors, radius, shadow, spacing, type } from '@/constants/theme';
 import { usePantry } from '@/context/PantryContext';
 
+const HERO_HEIGHT = 340;
+
 export default function ListingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const { getListing, isFavorite, toggleFavorite, getReservationFor, accountType } = usePantry();
   const [reserveOpen, setReserveOpen] = useState(false);
 
@@ -51,7 +55,13 @@ export default function ListingDetailScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
         {/* Hero */}
         <View>
-          <Image source={{ uri: listing.image.replace('w=600&h=600', 'w=1000&h=800') }} style={styles.hero} />
+          <FoodPhoto
+            uri={listing.image.replace('w=600&h=600', 'w=1000&h=800')}
+            width={width}
+            height={HERO_HEIGHT}
+            soldOut={soldOut}
+            expiresInHours={listing.expiresInHours}
+          />
           <View style={[styles.heroBar, { top: insets.top + spacing.sm }]}>
             <RoundButton icon="back" label="Back" onPress={() => router.back()} />
             <RoundButton
@@ -233,7 +243,6 @@ function Fact({ icon, label, value }: { icon: IconName; label: string; value: st
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cream },
-  hero: { width: '100%', height: 340, backgroundColor: colors.creamDeep },
   heroBar: {
     position: 'absolute',
     left: spacing.lg,
