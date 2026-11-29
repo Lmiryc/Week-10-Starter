@@ -4,9 +4,24 @@ Six React Native graphics components for the PantryShare Expo app. Storybook ren
 
 ## Interactive component gallery
 
-[Open the full Storybook](./components/) to try all six components, switch between examples, and adjust props in the Controls panel.
+[Open the full Storybook](./components/) to try the components, switch between examples, and adjust props in the Controls panel.
 
 <iframe src="./components/iframe.html?id=pantryshare-overview--gallery&amp;viewMode=story" title="PantryShare Skia component gallery" width="100%" height="660" loading="lazy" style="border:1px solid #dde6d9;border-radius:12px;"></iframe>
+
+### Final App components
+
+These eight stories use the Skia effects from the final PantryShare app. Choose **Final App** in the Storybook sidebar.
+
+| Component | What to try |
+| --- | --- |
+| [Background Swirl](./components/?path=/story/final-app-background-swirl--discover) | Switch between the Discover shader and the soft screen backdrop |
+| [Rescue Jar](./components/?path=/story/final-app-rescue-jar--in-progress) | Change the fill level and watch the liquid rise |
+| [Card Glow](./components/?path=/story/final-app-card-glow--selected) | Select a listing to show its animated border |
+| [Neighborhood Map](./components/?path=/story/final-app-neighborhood-map--nearby-pickups) | Change the search radius and select a pickup area |
+| [Step Tracker](./components/?path=/story/final-app-step-tracker--share-flow) | Move through the five listing steps |
+| [Confetti](./components/?path=/story/final-app-confetti--reservation) | Replay the celebration |
+| [PantryPoints Ring](./components/?path=/story/final-app-pantrypoints-ring--next-tier) | Change the points or target to see the reward tier fill |
+| [Loading Shimmer](./components/?path=/story/final-app-loading-shimmer--recipe-loading) | Preview one or more recipe loading cards |
 
 ## Where the components fit
 
@@ -68,6 +83,7 @@ Commit the updated `components/` output along with the source changes and push `
 
 - `src/components/` contains the React Native components and Skia drawing code.
 - `src/index.ts` defines the app-facing package exports.
+- `src/final-app/` contains Storybook adaptations of the final app effects from commit `b9a1e2a`.
 - `src/stories/` contains mock examples and interactive Storybook controls.
 - `dist/` contains the JavaScript bundle and type declarations for Git installs.
 - `components/` contains the generated Storybook files for GitHub Pages.

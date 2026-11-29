@@ -17,7 +17,7 @@ const preview: Preview = {
   initialGlobals: { backgrounds: { value: 'paper' } },
   parameters: {
     layout: 'fullscreen',
-    options: { storySort: { order: ['PantryShare', 'Components'] } },
+    options: { storySort: { order: ['PantryShare', 'Final App', 'Components'] } },
     backgrounds: {
       options: {
         paper: { name: 'PantryShare paper', value: tokens.color.paper },
