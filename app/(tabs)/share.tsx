@@ -23,6 +23,7 @@ import { Icon } from '@/components/ui/Icon';
 import { colors, radius, shadow, spacing, type } from '@/constants/theme';
 import { usePantry } from '@/context/PantryContext';
 import { CATEGORIES, CURRENT_USER, INITIAL_LISTINGS } from '@/data/mockListings';
+import { PICKUP_AREAS } from '@/data/pickupAreas';
 import { FoodCategory, FoodListing } from '@/types/food';
 
 const STEPS = ['Photo', 'Details', 'Safety', 'Pickup', 'Review'];
@@ -98,6 +99,7 @@ export default function ShareScreen() {
         : CURRENT_USER,
       distanceMiles: 0.1,
       pickupArea: draft.area,
+      publicCoordinate: PICKUP_AREAS[draft.area],
       quantityLabel: draft.quantity.trim(),
       portionsLeft: draft.portions,
       portionsTotal: draft.portions,

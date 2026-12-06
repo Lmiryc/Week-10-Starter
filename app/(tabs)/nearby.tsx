@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DonorAvatar } from '@/components/discover/DonorBadge';
 import { CATEGORY_COLORS } from '@/components/discover/occupancy';
+import { DEFAULT_CENTER } from '@/components/nearby/mapGeometry';
 import { NearbyMap } from '@/components/skia/NearbyMap';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
@@ -12,14 +13,17 @@ import { Icon } from '@/components/ui/Icon';
 import { colors, radius, shadow, spacing, type } from '@/constants/theme';
 import { usePantry } from '@/context/PantryContext';
 import { CATEGORIES, DISTANCE_OPTIONS } from '@/data/mockListings';
+import { useNearbyLocation } from '@/hooks/useNearbyLocation';
 
 export default function NearbyScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { listings } = usePantry();
+  const { listings, searchOrigin, isUsingDeviceLocation, setSearchOrigin } = usePantry();
+  const { busy, message, locate } = useNearbyLocation();
 
   const [radiusMi, setRadiusMi] = useState<number>(3);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [recenterKey, setRecenterKey] = useState(0);
 
   const inRange = useMemo(
     () => listings.filter((l) => l.distanceMiles <= radiusMi).sort((a, b) => a.distanceMiles - b.distanceMiles),
@@ -40,6 +44,21 @@ export default function NearbyScreen() {
         <Text style={[type.body, { color: colors.inkSoft, marginTop: 4 }]}>
           {inRange.length} pickup{inRange.length === 1 ? '' : 's'} within {radiusMi} mi
         </Text>
+        <Text style={[type.caption, { marginTop: spacing.sm }]}>
+          {isUsingDeviceLocation ? 'Near your current location' : 'Exploring Ann Arbor · Kerrytown'}
+        </Text>
+        <View style={styles.controls}>
+          <Button label={busy ? 'Finding location…' : 'Use my location'} icon="nearMe" size="sm"
+            variant="secondary" disabled={busy} onPress={() => { void locate(); }} />
+          <Button label="Recenter" size="sm" variant="ghost" onPress={() => setRecenterKey((key) => key + 1)} />
+          {isUsingDeviceLocation && (
+            <Button label="Ann Arbor" size="sm" variant="ghost" onPress={() => {
+              setSearchOrigin(DEFAULT_CENTER, false);
+              setSelectedId(null);
+            }} />
+          )}
+        </View>
+        {message && <Text accessibilityLiveRegion="polite" style={styles.locationMessage}>{message}</Text>}
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
@@ -56,6 +75,9 @@ export default function NearbyScreen() {
           onSelect={setSelectedId}
           width={mapW}
           height={mapH}
+          center={searchOrigin}
+          isUserLocation={isUsingDeviceLocation}
+          recenterKey={recenterKey}
         />
         <View style={styles.legend}>
           {CATEGORIES.map((c) => (
@@ -71,8 +93,9 @@ export default function NearbyScreen() {
         </View>
         <View style={styles.privacy}>
           <Icon name="shield" size={14} color={colors.sage600} />
-          <Text style={styles.privacyText}>Blurred areas are approximate. Exact addresses are shared after a donor confirms.</Text>
+          <Text style={styles.privacyText}>Only approximate pickup areas are shown. The map never receives private addresses.</Text>
         </View>
+        <Text style={type.caption}>Sample food listings on a real map. Distances are approximate, straight-line miles.</Text>
       </View>
 
       {/* Selected pickup preview */}
@@ -91,7 +114,7 @@ export default function NearbyScreen() {
                 </Text>
               </View>
               <Text style={[type.caption, { color: colors.sage700 }]}>
-                ≈ {selected.distanceMiles} mi · {selected.pickupArea}
+                ≈ {selected.distanceMiles.toFixed(1)} mi · {selected.pickupArea}
               </Text>
             </View>
             <Pressable onPress={() => setSelectedId(null)} hitSlop={10} accessibilityLabel="Close preview">
@@ -106,7 +129,7 @@ export default function NearbyScreen() {
           />
         </View>
       ) : (
-        <Text style={[type.caption, styles.hint]}>Tap a marker on the map to preview it.</Text>
+        <Text style={[type.caption, styles.hint]}>Tap a marker or a pickup below to preview it. Tap again to cycle through nearby markers.</Text>
       )}
 
       {/* In-range list */}
@@ -118,13 +141,16 @@ export default function NearbyScreen() {
           inRange.map((l) => (
             <Pressable
               key={l.id}
+              accessibilityRole="button"
+              accessibilityState={{ selected: l.id === selectedId }}
+              accessibilityLabel={`${l.title}, approximately ${l.distanceMiles.toFixed(1)} miles away`}
               onPress={() => setSelectedId(l.id)}
               style={[styles.row, l.id === selectedId && { borderColor: colors.sage600 }]}>
               <View style={[styles.dot, { backgroundColor: CATEGORY_COLORS[l.category] }]} />
               <Text style={[type.bodyStrong, { flex: 1 }]} numberOfLines={1}>
                 {l.title}
               </Text>
-              <Text style={type.caption}>{l.distanceMiles} mi</Text>
+              <Text style={type.caption}>≈ {l.distanceMiles.toFixed(1)} mi</Text>
             </Pressable>
           ))
         )}
@@ -136,6 +162,8 @@ export default function NearbyScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cream },
   pad: { paddingHorizontal: spacing.lg },
+  controls: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
+  locationMessage: { ...type.caption, color: colors.sage700, marginTop: spacing.sm },
   chips: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.lg },
   mapCard: { gap: spacing.sm },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginTop: spacing.xs },

@@ -5,13 +5,16 @@
 import { createContext, ReactNode, useCallback, useContext, useMemo, useState } from 'react';
 
 import { INITIAL_LISTINGS } from '@/data/mockListings';
-import { AccountType, FoodListing, Reservation } from '@/types/food';
+import { DEFAULT_CENTER, distanceMiles, isCoordinate } from '@/components/nearby/mapGeometry';
+import { AccountType, Coordinate, FoodListing, Reservation } from '@/types/food';
 
 interface PantryState {
   listings: FoodListing[];
   favorites: Set<string>;
   reservations: Reservation[];
   accountType: AccountType;
+  searchOrigin: Coordinate;
+  isUsingDeviceLocation: boolean;
 }
 
 interface PantryActions {
@@ -24,6 +27,7 @@ interface PantryActions {
   removeListing: (listingId: string) => void;
   setAccountType: (type: AccountType) => void;
   resetDemo: () => void;
+  setSearchOrigin: (coordinate: Coordinate, isDeviceLocation: boolean) => void;
 }
 
 type PantryContextValue = PantryState & PantryActions;
@@ -35,10 +39,20 @@ const initialState = (): PantryState => ({
   favorites: new Set(['l-05', 'l-14']),
   reservations: [],
   accountType: 'personal',
+  searchOrigin: DEFAULT_CENTER,
+  isUsingDeviceLocation: false,
 });
 
 export function PantryProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<PantryState>(initialState);
+  const listings = useMemo(() => state.listings.map((listing) => ({
+    ...listing,
+    distanceMiles: distanceMiles(state.searchOrigin, listing.publicCoordinate),
+  })), [state.listings, state.searchOrigin]);
+
+  const setSearchOrigin = useCallback((searchOrigin: Coordinate, isUsingDeviceLocation: boolean) => {
+    if (isCoordinate(searchOrigin)) setState((s) => ({ ...s, searchOrigin, isUsingDeviceLocation }));
+  }, []);
 
   const toggleFavorite = useCallback((listingId: string) => {
     setState((s) => {
@@ -91,18 +105,20 @@ export function PantryProvider({ children }: { children: ReactNode }) {
   const value = useMemo<PantryContextValue>(
     () => ({
       ...state,
+      listings,
       toggleFavorite,
       isFavorite: (id) => state.favorites.has(id),
       reserveListing,
       getReservationFor: (id) =>
         state.reservations.find((r) => r.listingId === id && r.status !== 'canceled'),
-      getListing: (id) => state.listings.find((l) => l.id === id),
+      getListing: (id) => listings.find((l) => l.id === id),
       addListing,
       removeListing,
       setAccountType,
       resetDemo,
+      setSearchOrigin,
     }),
-    [state, toggleFavorite, reserveListing, addListing, removeListing, setAccountType, resetDemo],
+    [state, listings, toggleFavorite, reserveListing, addListing, removeListing, setAccountType, resetDemo, setSearchOrigin],
   );
 
   return <PantryContext.Provider value={value}>{children}</PantryContext.Provider>;

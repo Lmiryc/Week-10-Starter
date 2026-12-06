@@ -7,7 +7,7 @@ Built with **React Native**, **Expo**, and **TypeScript**. It's a UI prototype t
 ## Features
 
 - **Discover:** browse nearby food in a two-column grid with search, category filters, and favorites, then reserve a pickup
-- **Nearby:** a map of approximate pickup areas that keeps exact addresses private
+- **Nearby:** real Google Maps with Skia radar, approximate pickup areas, foreground location, and distance filtering
 - **AI Recipes:** recipe ideas built from the ingredients you've rescued
 - **Share:** a step-by-step form for listing food
 - **Profile:** PantryPoints rewards, badges, and community impact
@@ -33,4 +33,6 @@ npm install
 npx expo start
 ```
 
-Press `i` to open the app in the iOS Simulator with Expo Go.
+For Google Maps, configure the platform keys and install a development build
+before opening the mobile app. iOS Google Maps requires this build rather than
+Expo Go. See [Google Maps setup](docs/google-maps.md) for native and web instructions.

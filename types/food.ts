@@ -3,6 +3,11 @@ export type CategoryFilter = 'All' | FoodCategory;
 
 export type AccountType = 'personal' | 'business';
 
+export interface Coordinate {
+  latitude: number;
+  longitude: number;
+}
+
 export interface Donor {
   id: string;
   name: string;
@@ -25,6 +30,8 @@ export interface FoodListing {
   distanceMiles: number;
   /** Privacy-safe pickup area, e.g. "Near Kerrytown". */
   pickupArea: string;
+  /** Public area coordinate, never a donor's private address. */
+  publicCoordinate: Coordinate;
   quantityLabel: string;
   portionsLeft: number;
   portionsTotal: number;
