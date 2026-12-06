@@ -162,10 +162,51 @@ rendering is disabled because the existing Skia screens require a browser runtim
 
 ## Verification
 
+### Round-trip pickup navigation
+
+Nearby includes a **Pickup trip** planner. Enter a home address (including city),
+latitude/longitude, or explicitly choose **Use my location as home**. Add pickups
+from the map preview or the nearby list, then choose Drive, Walk, or Bike.
+The trip starts at home, visits pickups in the displayed order, and returns home.
+Use the arrows to reorder or remove stops. Upcoming pending/confirmed reservations
+can be added in one action; canceled/completed reservations are excluded.
+
+**Navigate round trip** opens Google Maps through an HTTPS Maps URL, using the
+native app when the operating system supports it and the website otherwise.
+On web it opens a separate tab, retaining the planner for subsequent sections.
+Google calculates actual road routes and travel times there. This implementation
+does not draw a road route inside PantryShare or run an embedded navigation SDK.
+It requires no additional native module, Routes API key, or backend service.
+If the current device location is away from the specified origin, Google may open
+a route preview rather than immediately starting turn-by-turn directions.
+
+Maps URLs allow three waypoints in mobile browsers. Longer trips are divided into
+numbered sections with at most three waypoints each, retaining all pickups and
+the final home destination. Open sections in order; a section's endpoint becomes
+the next one's start. Opening a section does not automatically mark it complete.
+
+If home is a coordinate, **Suggest stop order** offers a nearest-neighbor/2-opt
+suggestion using straight-line distances. This is not a traffic-aware or
+guaranteed-fastest road-route optimization. Address-only homes retain manual visit
+order because the app does not geocode addresses. Review pickup windows yourself.
+
+Home and trip selection are held in memory for this session, persist between app
+screens, and can be erased with **Clear home & trip**. They are not saved to a
+backend or disk. They are passed to Google only when navigation is opened.
+Current fictional listings have approximate public area coordinates only, so
+navigation targets those areas. Exact donor addresses still require a future
+authorized backend; the planner does not treat these example points as private
+addresses. No home location is included in the public pickup map.
+
+Reference: [Google Maps URLs directions and waypoints](https://developers.google.com/maps/documentation/urls/guide).
+
+### Checks
+
 ```sh
 npx expo lint
 npx tsc --noEmit
 npm run test:map
+npm run test:trip
 npx expo export --platform web
 npx expo export --platform ios --platform android
 ```

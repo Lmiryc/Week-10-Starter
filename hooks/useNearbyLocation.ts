@@ -38,7 +38,9 @@ export function useNearbyLocation() {
       ]);
       if (id !== requestId.current) return;
       if (!isCoordinate(position.coords)) throw new Error('Invalid location');
-      setSearchOrigin({ latitude: position.coords.latitude, longitude: position.coords.longitude }, true);
+      const coordinate = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+      setSearchOrigin(coordinate, true);
+      return coordinate;
     } catch {
       if (id === requestId.current) setMessage('Could not get your location. Try again, or explore Ann Arbor.');
     } finally {

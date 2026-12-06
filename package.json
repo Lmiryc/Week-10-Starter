@@ -38,6 +38,7 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test:map": "node --experimental-strip-types --test scripts/mapGeometry.test.mjs",
+    "test:trip": "node --experimental-strip-types --test scripts/tripPlanning.test.mjs",
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",

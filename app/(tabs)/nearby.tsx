@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DonorAvatar } from '@/components/discover/DonorBadge';
 import { CATEGORY_COLORS } from '@/components/discover/occupancy';
 import { DEFAULT_CENTER } from '@/components/nearby/mapGeometry';
+import { PickupTripPlanner } from '@/components/nearby/PickupTripPlanner';
 import { NearbyMap } from '@/components/skia/NearbyMap';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
@@ -18,7 +19,7 @@ import { useNearbyLocation } from '@/hooks/useNearbyLocation';
 export default function NearbyScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { listings, searchOrigin, isUsingDeviceLocation, setSearchOrigin } = usePantry();
+  const { listings, searchOrigin, isUsingDeviceLocation, setSearchOrigin, pickupTrip, toggleTripStop } = usePantry();
   const { busy, message, locate } = useNearbyLocation();
 
   const [radiusMi, setRadiusMi] = useState<number>(3);
@@ -38,6 +39,7 @@ export default function NearbyScreen() {
     <ScrollView
       style={styles.screen}
       contentContainerStyle={{ paddingTop: insets.top + spacing.md, paddingBottom: spacing.xxxl }}
+      keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}>
       <View style={styles.pad}>
         <Text style={type.display}>Nearby</Text>
@@ -127,10 +129,17 @@ export default function NearbyScreen() {
             style={{ marginTop: spacing.sm }}
             onPress={() => router.push({ pathname: '/listing/[id]', params: { id: selected.id } })}
           />
+          <Button label={pickupTrip.stopIds.includes(selected.id) ? 'Remove from trip' : 'Add to trip'}
+            icon={pickupTrip.stopIds.includes(selected.id) ? 'check' : 'plus'} variant="secondary"
+            style={{ marginTop: spacing.sm }} onPress={() => toggleTripStop(selected.id)} />
         </View>
       ) : (
         <Text style={[type.caption, styles.hint]}>Tap a marker or a pickup below to preview it. Tap again to cycle through nearby markers.</Text>
       )}
+
+      <View style={[styles.pad, { marginTop: spacing.xl }]}>
+        <PickupTripPlanner locationBusy={busy} onLocate={() => locate()} />
+      </View>
 
       {/* In-range list */}
       <View style={[styles.pad, { marginTop: spacing.xl, gap: spacing.sm }]}>
@@ -139,19 +148,24 @@ export default function NearbyScreen() {
           <Text style={[type.body, { color: colors.inkSoft }]}>Nothing this close. Try a bigger radius.</Text>
         ) : (
           inRange.map((l) => (
-            <Pressable
+            <View
               key={l.id}
-              accessibilityRole="button"
-              accessibilityState={{ selected: l.id === selectedId }}
-              accessibilityLabel={`${l.title}, approximately ${l.distanceMiles.toFixed(1)} miles away`}
-              onPress={() => setSelectedId(l.id)}
               style={[styles.row, l.id === selectedId && { borderColor: colors.sage600 }]}>
-              <View style={[styles.dot, { backgroundColor: CATEGORY_COLORS[l.category] }]} />
-              <Text style={[type.bodyStrong, { flex: 1 }]} numberOfLines={1}>
-                {l.title}
-              </Text>
-              <Text style={type.caption}>≈ {l.distanceMiles.toFixed(1)} mi</Text>
-            </Pressable>
+              <Pressable accessibilityRole="button" accessibilityState={{ selected: l.id === selectedId }}
+                accessibilityLabel={`${l.title}, approximately ${l.distanceMiles.toFixed(1)} miles away`}
+                onPress={() => setSelectedId(l.id)} style={styles.rowMain}>
+                <View style={[styles.dot, { backgroundColor: CATEGORY_COLORS[l.category] }]} />
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Text style={type.bodyStrong} numberOfLines={1}>{l.title}</Text>
+                  <Text style={type.caption}>≈ {l.distanceMiles.toFixed(1)} mi</Text>
+                </View>
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityState={{ selected: pickupTrip.stopIds.includes(l.id) }}
+                accessibilityLabel={`${pickupTrip.stopIds.includes(l.id) ? 'Remove' : 'Add'} ${l.title} ${pickupTrip.stopIds.includes(l.id) ? 'from' : 'to'} trip`}
+                onPress={() => toggleTripStop(l.id)} style={[styles.tripButton, pickupTrip.stopIds.includes(l.id) && styles.tripButtonOn]}>
+                <Icon name={pickupTrip.stopIds.includes(l.id) ? 'check' : 'plus'} size={20} color={colors.sage700} />
+              </Pressable>
+            </View>
           ))
         )}
       </View>
@@ -199,4 +213,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: 'transparent',
   },
+  rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44 },
+  tripButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm },
+  tripButtonOn: { backgroundColor: colors.sage100 },
 });
