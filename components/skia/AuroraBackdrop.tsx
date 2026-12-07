@@ -48,8 +48,13 @@ half4 main(float2 p) {
   return col;
 }`;
 
-// Compiled once. If it ever fails to compile we fall back to the simpler backdrop.
-const effect = Skia.RuntimeEffect.Make(SKSL);
+// Compiled once, on first draw (not at import time — Skia doesn't exist during web server rendering).
+// If it ever fails to compile we fall back to the simpler backdrop.
+let compiled: ReturnType<typeof Skia.RuntimeEffect.Make> | undefined;
+function getEffect() {
+  if (compiled === undefined) compiled = Skia.RuntimeEffect.Make(SKSL);
+  return compiled;
+}
 
 function toUniform(hex: string): number[] {
   const n = parseInt(hex.replace('#', ''), 16);
@@ -84,6 +89,7 @@ export function AuroraBackdrop({ height = 260 }: { height?: number }) {
     [width, height],
   );
 
+  const effect = getEffect();
   if (!effect) return <DecorativeBackdrop height={height} />;
 
   return (

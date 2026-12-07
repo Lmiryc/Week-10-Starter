@@ -39,6 +39,7 @@ const ICONS = {
   tag: { ios: 'tag.fill', android: 'sell', web: 'sell' },
   refresh: { ios: 'arrow.counterclockwise', android: 'refresh', web: 'refresh' },
   chevronRight: { ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' },
+  tap: { ios: 'hand.tap.fill', android: 'touch_app', web: 'touch_app' },
 } satisfies Record<string, SymbolViewProps['name']>;
 
 export type IconName = keyof typeof ICONS;

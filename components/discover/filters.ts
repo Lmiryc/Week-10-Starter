@@ -40,7 +40,7 @@ export function applyFilters(
     if (f.donorType !== 'all' && l.donor.type !== f.donorType) return false;
     if (f.favoritesOnly && !favorites.has(l.id)) return false;
     if (q) {
-      const haystack = `${l.title} ${l.donor.name} ${l.tags.join(' ')} ${l.category} ${l.pickupArea}`.toLowerCase();
+      const haystack = `${l.title} ${l.description} ${l.donor.name} ${l.tags.join(' ')} ${l.category} ${l.pickupArea}`.toLowerCase();
       if (!haystack.includes(q)) return false;
     }
     return true;
