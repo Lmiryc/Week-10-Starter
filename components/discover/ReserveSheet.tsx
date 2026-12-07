@@ -23,13 +23,14 @@ export function ReserveSheet({ listing, onClose }: ReserveSheetProps) {
   const { reserveListing } = usePantry();
   const [slot, setSlot] = useState(PICKUP_SLOTS[1]);
   const [confirmed, setConfirmed] = useState<Reservation | null>(null);
+  const listingId = listing?.id;
 
   useEffect(() => {
-    if (listing) {
+    if (listingId) {
       setSlot(PICKUP_SLOTS[1]);
       setConfirmed(null);
     }
-  }, [listing?.id]);
+  }, [listingId]);
 
   if (!listing) return null;
 

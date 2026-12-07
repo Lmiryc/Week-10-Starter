@@ -5,13 +5,18 @@
 import { createContext, ReactNode, useCallback, useContext, useMemo, useState } from 'react';
 
 import { INITIAL_LISTINGS } from '@/data/mockListings';
-import { AccountType, FoodListing, Reservation } from '@/types/food';
+import { DEFAULT_CENTER, distanceMiles, isCoordinate } from '@/components/nearby/mapGeometry';
+import { AccountType, Coordinate, FoodListing, Reservation } from '@/types/food';
+import type { PickupTrip, TripTravelMode } from '@/types/trip';
 
 interface PantryState {
   listings: FoodListing[];
   favorites: Set<string>;
   reservations: Reservation[];
   accountType: AccountType;
+  searchOrigin: Coordinate;
+  isUsingDeviceLocation: boolean;
+  pickupTrip: PickupTrip;
 }
 
 interface PantryActions {
@@ -24,6 +29,12 @@ interface PantryActions {
   removeListing: (listingId: string) => void;
   setAccountType: (type: AccountType) => void;
   resetDemo: () => void;
+  setSearchOrigin: (coordinate: Coordinate, isDeviceLocation: boolean) => void;
+  setTripHome: (homeQuery: string) => void;
+  setTripTravelMode: (travelMode: TripTravelMode) => void;
+  setTripStops: (ids: string[]) => void;
+  toggleTripStop: (id: string) => void;
+  clearTrip: () => void;
 }
 
 type PantryContextValue = PantryState & PantryActions;
@@ -35,10 +46,45 @@ const initialState = (): PantryState => ({
   favorites: new Set(['l-05', 'l-14']),
   reservations: [],
   accountType: 'personal',
+  searchOrigin: DEFAULT_CENTER,
+  isUsingDeviceLocation: false,
+  pickupTrip: { homeQuery: '', stopIds: [], travelMode: 'driving' },
 });
 
 export function PantryProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<PantryState>(initialState);
+  const listings = useMemo(() => state.listings.map((listing) => ({
+    ...listing,
+    distanceMiles: distanceMiles(state.searchOrigin, listing.publicCoordinate),
+  })), [state.listings, state.searchOrigin]);
+
+  const setSearchOrigin = useCallback((searchOrigin: Coordinate, isUsingDeviceLocation: boolean) => {
+    if (isCoordinate(searchOrigin)) setState((s) => ({ ...s, searchOrigin, isUsingDeviceLocation }));
+  }, []);
+
+  const setTripHome = useCallback((homeQuery: string) => {
+    setState((s) => ({ ...s, pickupTrip: { ...s.pickupTrip, homeQuery } }));
+  }, []);
+  const setTripTravelMode = useCallback((travelMode: TripTravelMode) => {
+    setState((s) => ({ ...s, pickupTrip: { ...s.pickupTrip, travelMode } }));
+  }, []);
+  const setTripStops = useCallback((ids: string[]) => {
+    setState((s) => ({ ...s, pickupTrip: {
+      ...s.pickupTrip,
+      stopIds: [...new Set(ids)].filter((id) => s.listings.some((listing) => listing.id === id && isCoordinate(listing.publicCoordinate))),
+    } }));
+  }, []);
+  const toggleTripStop = useCallback((id: string) => {
+    setState((s) => {
+      if (!s.listings.some((listing) => listing.id === id && isCoordinate(listing.publicCoordinate))) return s;
+      const stopIds = s.pickupTrip.stopIds.includes(id)
+        ? s.pickupTrip.stopIds.filter((stopId) => stopId !== id) : [...s.pickupTrip.stopIds, id];
+      return { ...s, pickupTrip: { ...s.pickupTrip, stopIds } };
+    });
+  }, []);
+  const clearTrip = useCallback(() => {
+    setState((s) => ({ ...s, pickupTrip: { homeQuery: '', stopIds: [], travelMode: 'driving' } }));
+  }, []);
 
   const toggleFavorite = useCallback((listingId: string) => {
     setState((s) => {
@@ -79,7 +125,9 @@ export function PantryProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const removeListing = useCallback((listingId: string) => {
-    setState((s) => ({ ...s, listings: s.listings.filter((l) => l.id !== listingId) }));
+    setState((s) => ({ ...s, listings: s.listings.filter((l) => l.id !== listingId),
+      pickupTrip: { ...s.pickupTrip, stopIds: s.pickupTrip.stopIds.filter((id) => id !== listingId) },
+    }));
   }, []);
 
   const setAccountType = useCallback((accountType: AccountType) => {
@@ -91,18 +139,26 @@ export function PantryProvider({ children }: { children: ReactNode }) {
   const value = useMemo<PantryContextValue>(
     () => ({
       ...state,
+      listings,
       toggleFavorite,
       isFavorite: (id) => state.favorites.has(id),
       reserveListing,
       getReservationFor: (id) =>
         state.reservations.find((r) => r.listingId === id && r.status !== 'canceled'),
-      getListing: (id) => state.listings.find((l) => l.id === id),
+      getListing: (id) => listings.find((l) => l.id === id),
       addListing,
       removeListing,
       setAccountType,
       resetDemo,
+      setSearchOrigin,
+      setTripHome,
+      setTripTravelMode,
+      setTripStops,
+      toggleTripStop,
+      clearTrip,
     }),
-    [state, toggleFavorite, reserveListing, addListing, removeListing, setAccountType, resetDemo],
+    [state, listings, toggleFavorite, reserveListing, addListing, removeListing, setAccountType, resetDemo, setSearchOrigin,
+      setTripHome, setTripTravelMode, setTripStops, toggleTripStop, clearTrip],
   );
 
   return <PantryContext.Provider value={value}>{children}</PantryContext.Provider>;

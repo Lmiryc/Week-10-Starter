@@ -43,7 +43,7 @@ export default function DiscoverScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
 
-  const { listings, favorites, reservations, accountType, toggleFavorite } = usePantry();
+  const { listings, favorites, reservations, accountType, toggleFavorite, isUsingDeviceLocation } = usePantry();
 
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<DiscoverFilters>(DEFAULT_FILTERS);
@@ -138,7 +138,7 @@ export default function DiscoverScreen() {
           <Text style={styles.brand}>PantryShare</Text>
           <View style={styles.locationRow}>
             <Icon name="location" size={12} color={colors.sage600} />
-            <Text style={styles.location}>Ann Arbor · Kerrytown</Text>
+            <Text style={styles.location}>{isUsingDeviceLocation ? 'Near your current location' : 'Ann Arbor · Kerrytown'}</Text>
           </View>
         </View>
         <HeaderIconButton

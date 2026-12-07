@@ -52,7 +52,7 @@ function FoodCardBase({
       onPressOut={() => setTouching(false)}
       accessibilityRole="button"
       accessibilityState={{ selected: isSelected }}
-      accessibilityLabel={`${listing.title} from ${listing.donor.name}, ${listing.distanceMiles} miles away`}
+      accessibilityLabel={`${listing.title} from ${listing.donor.name}, ${listing.distanceMiles.toFixed(1)} miles away`}
       style={({ pressed }) => [
         styles.card,
         { width },
@@ -84,7 +84,7 @@ function FoodCardBase({
         </View>
         <View style={styles.distancePill}>
           <Icon name="nearMe" size={11} color={colors.white} />
-          <Text style={styles.distanceText}>{listing.distanceMiles} mi</Text>
+          <Text style={styles.distanceText}>{listing.distanceMiles.toFixed(1)} mi</Text>
         </View>
       </View>
 

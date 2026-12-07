@@ -161,7 +161,7 @@ export default function ListingDetailScreen() {
             </View>
             <View style={{ padding: spacing.lg, gap: 6 }}>
               <Text style={type.heading}>{listing.pickupArea}</Text>
-              <Text style={type.caption}>About {listing.distanceMiles} mi away</Text>
+              <Text style={type.caption}>About {listing.distanceMiles.toFixed(1)} mi away</Text>
               <View style={styles.privacyRow}>
                 <Icon name="shield" size={14} color={colors.sage600} />
                 <Text style={styles.privacyText}>Exact address shared after the donor confirms</Text>
