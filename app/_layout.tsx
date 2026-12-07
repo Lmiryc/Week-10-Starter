@@ -1,5 +1,7 @@
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import 'react-native-reanimated';
 
 import { colors } from '@/constants/theme';
@@ -27,6 +29,12 @@ const PantryTheme = {
 };
 
 export default function RootLayout() {
+  // On web the dev server pre-renders pages (needed for the /api routes), but Skia and the map
+  // only exist in the browser. So on web we render nothing on the server and draw after mount.
+  const [ready, setReady] = useState(Platform.OS !== 'web');
+  useEffect(() => setReady(true), []);
+  if (!ready) return null;
+
   return (
     <PantryProvider>
       <ThemeProvider value={PantryTheme}>
